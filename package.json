@@ -1,0 +1,17 @@
+{
+  "name": "pjsk-b30-jp",
+  "version": "1.0.0",
+  "description": "Project SEKAI JP B30 Card Generator (Capacitor Android App)",
+  "scripts": {
+    "cap:init": "npx cap add android",
+    "cap:sync": "npx cap sync android",
+    "cap:open": "npx cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.0.0",
+    "@capacitor/core": "^6.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.0.0"
+  }
+}

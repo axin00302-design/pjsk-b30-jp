@@ -1,0 +1,1764 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>世界计划 日服 B30 成绩图查询</title>
+  <script src="vendor/crypto-js.min.js"></script>
+  <script src="vendor/msgpack.min.js"></script>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans", "Microsoft YaHei", sans-serif;
+      background: #f1f5f9;
+      color: #0f172a;
+      min-height: 100vh;
+      padding: 12px 10px 36px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .hidden { display: none !important; }
+
+    /* Control Panel */
+    .panel {
+      background: #ffffff;
+      border-radius: 18px;
+      padding: 14px;
+      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
+      border: 1px solid #e2e8f0;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .panel-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: #1e293b;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .server-tag {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      background: #ecfeff;
+      color: #0891b2;
+      border: 1px solid #a5f3fc;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: #f1f5f9;
+      padding: 4px;
+      border-radius: 12px;
+      margin-bottom: 12px;
+    }
+
+    .tab-btn {
+      border: none;
+      background: transparent;
+      padding: 7px 10px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #64748b;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .tab-btn.active {
+      background: #ffffff;
+      color: #0f172a;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+    }
+
+    .form-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .input-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field label {
+      font-size: 11px;
+      font-weight: 600;
+      color: #475569;
+    }
+
+    .field input, .field textarea, .field select {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid #cbd5e1;
+      font-size: 13px;
+      font-family: inherit;
+      background: #f8fafc;
+      color: #0f172a;
+      outline: none;
+      transition: border-color 0.15s, background-color 0.15s;
+    }
+
+    .field input:focus, .field textarea:focus {
+      border-color: #38bdf8;
+      background: #ffffff;
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 10px 14px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(90deg, #06b6d4, #8b5cf6);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 6px 16px -4px rgba(139, 92, 246, 0.45);
+      transition: transform 0.12s, filter 0.15s;
+    }
+    .btn-primary:active { transform: scale(0.98); }
+
+    .btn-secondary {
+      padding: 8px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      background: #ffffff;
+      color: #334155;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-secondary:active { transform: scale(0.97); }
+
+    .notice-box {
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      font-size: 11px;
+      line-height: 1.5;
+      color: #92400e;
+    }
+
+    .status-toast {
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: #f0f9ff;
+      border: 1px solid #bae6fd;
+      font-size: 11px;
+      line-height: 1.45;
+      color: #0369a1;
+    }
+
+    /* ==================== PJSK B30 CARD ==================== */
+    .b30-card {
+      position: relative;
+      width: 100%;
+      border-radius: 16px;
+      overflow: hidden;
+      padding: 12px 10px 10px;
+      background:
+        radial-gradient(circle at 12% 10%, rgba(103, 232, 249, 0.45), transparent 45%),
+        radial-gradient(circle at 88% 14%, rgba(216, 180, 254, 0.55), transparent 45%),
+        radial-gradient(circle at 80% 85%, rgba(165, 243, 252, 0.5), transparent 50%),
+        radial-gradient(circle at 15% 80%, rgba(251, 207, 232, 0.5), transparent 50%),
+        linear-gradient(155deg, #ecfeff 0%, #f5f3ff 50%, #fdf2f8 100%);
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.9);
+    }
+
+    .b30-timestamp {
+      font-size: 10px;
+      font-weight: 700;
+      color: #334155;
+      margin-bottom: 6px;
+      letter-spacing: 0.3px;
+    }
+
+    .b30-profile-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .profile-left {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .profile-top {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .avatar-box {
+      width: 44px;
+      height: 44px;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+      flex-shrink: 0;
+      background: linear-gradient(135deg, #1e293b, #3b82f6);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #e0f2fe;
+      font-weight: 800;
+      font-size: 18px;
+    }
+
+    .player-info {
+      min-width: 0;
+    }
+
+    .player-name {
+      font-size: 15px;
+      font-weight: 800;
+      color: #0f172a;
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .player-id {
+      font-size: 8.5px;
+      color: #475569;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      margin: 1px 0 3px;
+    }
+
+    .rank-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #1e293b;
+      color: #ffffff;
+      font-size: 9px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 9999px;
+    }
+    .rank-pill .note-icon {
+      color: #fde047;
+    }
+
+    .title-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .badge-sample {
+      background: linear-gradient(90deg, #e2e8f0, #cbd5e1);
+      color: #475569;
+    }
+
+    .pjsk-badge {
+      font-size: 8px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 9999px;
+      border: 1.5px solid #ffffff;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+      white-space: nowrap;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .badge-miku {
+      background: linear-gradient(90deg, #2dd4bf, #06b6d4);
+      color: #ffffff;
+    }
+    .badge-39 {
+      background: linear-gradient(90deg, #bef264, #38bdf8);
+      color: #0f172a;
+    }
+    .badge-master {
+      background: linear-gradient(90deg, #c084fc, #f472b6);
+      color: #ffffff;
+    }
+
+    /* Right Ranking Crest */
+    .ranking-crest {
+      flex-shrink: 0;
+      width: 92px;
+      height: 76px;
+      border-radius: 16px;
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.92), rgba(233, 213, 255, 0.85));
+      border: 2px solid #ffffff;
+      box-shadow: 0 6px 16px rgba(139, 92, 246, 0.22);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      padding: 4px;
+    }
+
+    .ranking-crown {
+      font-size: 12px;
+      line-height: 1;
+      margin-bottom: 1px;
+    }
+
+    .ranking-label {
+      font-size: 10px;
+      font-weight: 800;
+      color: #6d28d9;
+      letter-spacing: 0.4px;
+    }
+
+    .ranking-value {
+      font-size: 21px;
+      font-weight: 900;
+      line-height: 1.1;
+      background: linear-gradient(180deg, #4c1d95, #0ea5e9);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .songs-heading {
+      font-size: 10px;
+      font-weight: 700;
+      color: #475569;
+      margin: 10px 0 6px;
+      line-height: 1.35;
+    }
+
+    .card-bio {
+      font-size: 10px;
+      line-height: 1.35;
+      color: #475569;
+      margin-top: 6px;
+      overflow-wrap: anywhere;
+    }
+
+    .app-toast {
+      position: fixed;
+      left: 50%;
+      bottom: 22px;
+      transform: translateX(-50%);
+      max-width: 88vw;
+      padding: 10px 16px;
+      border-radius: 9999px;
+      background: rgba(15, 23, 42, 0.94);
+      color: #ffffff;
+      font-size: 12px;
+      line-height: 1.45;
+      text-align: center;
+      z-index: 9999;
+      box-shadow: 0 8px 28px rgba(15, 23, 42, 0.28);
+      pointer-events: none;
+    }
+
+    .app-toast.hidden { display: none; }
+
+    /* 3x10 Song Grid */
+    .songs-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px 5px;
+    }
+
+    .song-item {
+      position: relative;
+      background: rgba(255, 255, 255, 0.88);
+      border-radius: 7px;
+      padding: 4px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.95);
+      cursor: pointer;
+      transition: transform 0.12s;
+      min-width: 0;
+    }
+    .song-item:active { transform: scale(0.96); }
+
+    .lv-badge {
+      position: absolute;
+      top: -3px;
+      left: -3px;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      font-size: 8px;
+      font-weight: 800;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1.2px solid #ffffff;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+      z-index: 2;
+    }
+    .lv-master { background: #a855f7; }
+    .lv-append { background: #1e293b; }
+    .lv-expert { background: #ef4444; }
+
+    .jacket {
+      width: 31px;
+      height: 31px;
+      border-radius: 4px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 9px;
+      font-weight: 800;
+      color: #ffffff;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.7);
+    }
+
+    .song-info {
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .const-row {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      font-size: 8px;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .const-pill {
+      padding: 1px 4px;
+      border-radius: 9999px;
+      color: #ffffff;
+      font-size: 7.5px;
+    }
+    .pill-master { background: #c026d3; }
+    .pill-append { background: #1e293b; }
+    .pill-expert { background: #dc2626; }
+
+    .const-eff {
+      color: #1e293b;
+      font-size: 8px;
+    }
+
+    .song-title {
+      font-size: 8.5px;
+      font-weight: 700;
+      color: #0f172a;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.2;
+    }
+
+    .clear-status {
+      font-size: 7.5px;
+      font-weight: 900;
+      letter-spacing: 0.2px;
+      line-height: 1.1;
+    }
+
+    .status-ap {
+      background: linear-gradient(90deg, #ec4899, #8b5cf6, #06b6d4);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .status-fc {
+      background: linear-gradient(90deg, #f43f5e, #fb7185);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .b30-footer {
+      margin-top: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-size: 7.5px;
+      color: #3b82f6;
+      font-weight: 600;
+    }
+
+    /* Action Bar */
+    .action-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    /* Song Edit Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.5);
+      backdrop-filter: blur(3px);
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-card {
+      width: 100%;
+      max-width: 360px;
+      background: #ffffff;
+      border-radius: 18px;
+      padding: 16px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .modal-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #0f172a;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app-shell">
+    <!-- Top Query & Settings Panel -->
+    <section class="panel">
+      <div class="panel-header">
+        <div class="panel-title">
+          <span>🎹</span>
+          <span>世界计划 B30 成绩图查询</span>
+        </div>
+        <span class="server-tag">JP 日服</span>
+      </div>
+
+      <div class="tabs">
+        <button id="tab-query" type="button" class="tab-btn active">🔑 继承码查询</button>
+        <button id="tab-edit" type="button" class="tab-btn">✏️ 玩家与JSON导入</button>
+      </div>
+
+      <!-- Tab 1: Transfer Code Query -->
+      <div id="pane-query" class="form-grid">
+        <div class="input-row">
+          <div class="field">
+            <label for="transfer-id">引き継ぎID (继承码)</label>
+            <input id="transfer-id" type="text" placeholder="例: xK9mP2qR7v..." autocomplete="off" />
+          </div>
+          <div class="field">
+            <label for="transfer-pw">パスワード (密码)</label>
+            <input id="transfer-pw" type="password" placeholder="8-16位密码" autocomplete="off" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="api-endpoint">后端查询接口 URL (选填，留空则使用直连或已保存登录)</label>
+          <input id="api-endpoint" type="url" placeholder="https://你的后端域名/api/pjsk/b30" />
+        </div>
+        <button id="query-btn" type="button" class="btn-primary">查询并生成 B30 成绩图 ✨</button>
+        <details id="protocol-details" style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:8px 10px;">
+          <summary style="font-size:12px; font-weight:700; color:#334155; cursor:pointer; outline:none;">
+            ⚙️ 直连协议参数（免改代码，自动保存本机）
+          </summary>
+          <div class="form-grid" style="margin-top:8px;">
+            <div class="input-row">
+              <div class="field">
+                <label for="cfg-app-ver">appVersion (版本号)</label>
+                <input id="cfg-app-ver" type="text" placeholder="3.6.0" />
+              </div>
+              <div class="field">
+                <label for="cfg-unity-ver">unityVersion</label>
+                <input id="cfg-unity-ver" type="text" placeholder="2022.3.21f1" />
+              </div>
+            </div>
+            <div class="field">
+              <label for="cfg-app-hash">X-App-Hash</label>
+              <input id="cfg-app-hash" type="text" placeholder="填入当前日服版本的 appHash" autocomplete="off" />
+            </div>
+            <div class="input-row">
+              <div class="field">
+                <label for="cfg-data-ver">X-Data-Version</label>
+                <input id="cfg-data-ver" type="text" placeholder="7.2.0.11" autocomplete="off" />
+              </div>
+              <div class="field">
+                <label for="cfg-asset-ver">X-Asset-Version</label>
+                <input id="cfg-asset-ver" type="text" placeholder="7.2.0.10" autocomplete="off" />
+              </div>
+            </div>
+            <div class="input-row">
+              <div class="field">
+                <label for="cfg-aes-key">AES Key (32位Hex)</label>
+                <input id="cfg-aes-key" type="password" placeholder="16字节Hex密钥" autocomplete="off" />
+              </div>
+              <div class="field">
+                <label for="cfg-aes-iv">AES IV (32位Hex)</label>
+                <input id="cfg-aes-iv" type="password" placeholder="16字节Hex偏移" autocomplete="off" />
+              </div>
+            </div>
+            <div class="field">
+              <label for="cfg-inherit-key">继承码校验密钥 (Inherit JWT Secret)</label>
+              <input id="cfg-inherit-key" type="password" placeholder="当前日服客户端的 JWT 密钥" autocomplete="off" />
+            </div>
+            <button id="save-cfg-btn" type="button" class="btn-secondary" style="width:100%;">💾 保存协议参数到本机</button>
+          </div>
+        </details>
+        <div class="notice-box">
+          ⚠️ 说明：手机 APK 端会通过原生网络栈直连；如未填写继承码或已保存登录，将展示示例成绩图（点击下方任意曲目卡片可修改 AP/FC 与定数）。首次直连可能需要完成一次人机验证。
+        </div>
+        <div id="query-status" class="status-toast hidden"></div>
+        <button id="clear-login-btn" type="button" class="btn-secondary" style="width:100%; display:none; margin-top:8px;">🗑️ 清除已保存的账号登录</button>
+        <div id="saved-login-hint" class="status-toast hidden"></div>
+      </div>
+
+      <!-- Tab 2: Profile & JSON Import -->
+      <div id="pane-edit" class="form-grid hidden">
+        <div class="input-row">
+          <div class="field">
+            <label for="edit-name">玩家昵称</label>
+            <input id="edit-name" type="text" value="yezi" />
+          </div>
+          <div class="field">
+            <label for="edit-rank">ランク (等级)</label>
+            <input id="edit-rank" type="number" value="141" min="1" max="999" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="edit-uid">玩家 ID</label>
+          <input id="edit-uid" type="text" value="7541006172414090027" />
+        </div>
+        <div class="field">
+          <label for="json-input">导入 B30 JSON（可选，格式: [{"title","diff","lv","constant","clear"}]）</label>
+          <textarea id="json-input" rows="3" placeholder='[{"title":"初音ミクの消失","diff":"Master","lv":35,"constant":35.8,"clear":"AP"}]'></textarea>
+        </div>
+        <div class="input-row">
+          <button id="apply-profile-btn" type="button" class="btn-primary">应用更新</button>
+          <button id="reset-demo-btn" type="button" class="btn-secondary">恢复默认示例</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Generated B30 Card -->
+    <section id="b30-card" class="b30-card" aria-label="日服世界计划 B30 成绩图">
+      <div id="card-timestamp" class="b30-timestamp">2026-12-15 08:57:07</div>
+
+      <div class="b30-profile-row">
+        <div class="profile-left">
+          <div class="profile-top">
+            <div class="avatar-box" id="card-avatar">Y</div>
+            <div class="player-info">
+              <div id="card-name" class="player-name">yezi</div>
+              <div id="card-uid" class="player-id">id:7541006172414090027</div>
+              <div class="rank-pill">
+                <span class="note-icon">🎵</span>
+                <span id="card-rank">ランク 141</span>
+              </div>
+            </div>
+          </div>
+          <div id="card-badges" class="title-badges"></div>
+          <div id="card-bio" class="card-bio hidden"></div>
+        </div>
+
+        <div class="ranking-crest">
+          <div class="ranking-crown">👑</div>
+          <div class="ranking-label">Ranking</div>
+          <div id="card-ranking" class="ranking-value">34.31</div>
+        </div>
+      </div>
+
+      <div id="songs-heading" class="songs-heading">全部 FC/AP 曲目（按难度）</div>
+      <div id="songs-grid" class="songs-grid"></div>
+
+      <div class="b30-footer">
+        <span>注：33+FC权重减1，其他减1.5，非官方算法，仅供参考娱乐</span>
+        <span>PJSK JP B30</span>
+      </div>
+    </section>
+
+    <!-- Bottom Export Actions -->
+    <div class="action-bar">
+      <button id="save-png-btn" type="button" class="btn-primary">📥 保存成绩图 (PNG)</button>
+      <button id="copy-json-btn" type="button" class="btn-secondary">📋 复制当前 JSON</button>
+    </div>
+    <div class="field" style="width:100%; max-width:480px; margin-top:8px;">
+      <label for="image-range">保存图片范围</label>
+      <select id="image-range">
+        <option value="all">全部 FC/AP（合并为一张）</option>
+        <option value="b30">仅 B30 前 30 首</option>
+      </select>
+    </div>
+  </div>
+
+  <div id="app-toast" class="app-toast hidden"></div>
+
+  <!-- Quick Song Edit Modal -->
+  <div id="song-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-title" id="modal-song-title">编辑曲目成绩</div>
+      <div class="input-row">
+        <div class="field">
+          <label for="modal-diff">难度</label>
+          <select id="modal-diff">
+            <option value="Master">Master (紫)</option>
+            <option value="Append">Append (黑)</option>
+            <option value="Expert">Expert (红)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="modal-lv">等级</label>
+          <input id="modal-lv" type="number" min="20" max="38" />
+        </div>
+      </div>
+      <div class="input-row">
+        <div class="field">
+          <label for="modal-const">谱面定数</label>
+          <input id="modal-const" type="number" step="0.1" min="20" max="38" />
+        </div>
+        <div class="field">
+          <label for="modal-clear">达成状态</label>
+          <select id="modal-clear">
+            <option value="AP">ALL PERFECT!!</option>
+            <option value="FC">FULL COMBO!</option>
+          </select>
+        </div>
+      </div>
+      <div class="input-row" style="margin-top:4px;">
+        <button id="modal-save-btn" type="button" class="btn-primary">保存修改</button>
+        <button id="modal-cancel-btn" type="button" class="btn-secondary">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="chart_data.js"></script>
+  <script src="honor_data.js"></script>
+  <script src="character_data.js"></script>
+  <script src="pjsk-client.js"></script>
+  <script>
+    (function () {
+      const jacketPalettes = [
+        ['#06b6d4', '#3b82f6'],
+        ['#f59e0b', '#ec4899'],
+        ['#6366f1', '#14b8a6'],
+        ['#ef4444', '#7c3aed'],
+        ['#1e293b', '#e11d48'],
+        ['#ec4899', '#8b5cf6'],
+        ['#10b981', '#0ea5e9']
+      ];
+
+      const defaultSongs = [
+        { musicId: 49, title: '初音ミクの消失', diff: 'Master', lv: 35, constant: 35.8, clear: 'AP' },
+        { musicId: 162, title: 'エンドマークに希望と涙を添えて', diff: 'Master', lv: 35, constant: 35.7, clear: 'AP' },
+        { musicId: 448, title: 'Sage', diff: 'Append', lv: 36, constant: 36.5, clear: 'FC' },
+        { musicId: 163, title: 'the EmpErroR', diff: 'Master', lv: 36, constant: 36.1, clear: 'FC' },
+        { musicId: 164, title: "Don't Fight The Music", diff: 'Master', lv: 35, constant: 36.0, clear: 'FC' },
+        { musicId: 176, title: 'マシンガンポエムドール', diff: 'Master', lv: 35, constant: 36.0, clear: 'FC' },
+        { musicId: 250, title: '腐れ外道とチョコレゐト', diff: 'Master', lv: 35, constant: 35.9, clear: 'FC' },
+        { musicId: 486, title: 'おぎゃりないざー', diff: 'Master', lv: 34, constant: 34.7, clear: 'AP' },
+        { musicId: 135, title: '六兆年と一夜物語', diff: 'Master', lv: 35, constant: 35.7, clear: 'FC' },
+        { musicId: 128, title: 'Brand New Day', diff: 'Append', lv: 35, constant: 35.6, clear: 'FC' },
+        { musicId: 487, title: 'ダイジョブですか？', diff: 'Master', lv: 34, constant: 34.4, clear: 'AP' },
+        { musicId: 6, title: 'ヒバナ -Reloaded-', diff: 'Append', lv: 34, constant: 34.4, clear: 'AP' },
+        { musicId: 285, title: 'ÅMARA(大未来電脳)', diff: 'Master', lv: 34, constant: 34.3, clear: 'AP' },
+        { musicId: 555, title: 'フュージョン', diff: 'Append', lv: 34, constant: 34.3, clear: 'AP' },
+        { musicId: 561, title: 'プロトディスコ', diff: 'Append', lv: 34, constant: 34.1, clear: 'AP' },
+        { musicId: 488, title: 'メモリア', diff: 'Master', lv: 34, constant: 34.0, clear: 'AP' },
+        { musicId: 131, title: '初音ミクの激唱', diff: 'Master', lv: 34, constant: 35.0, clear: 'FC' },
+        { musicId: 186, title: '初音天地開闢神話', diff: 'Master', lv: 33, constant: 33.9, clear: 'AP' },
+        { musicId: 449, title: 'MarbleBlue.', diff: 'Master', lv: 33, constant: 33.7, clear: 'AP' },
+        { musicId: 171, title: 'カゲロウデイズ', diff: 'Append', lv: 33, constant: 33.7, clear: 'AP' },
+        { musicId: 558, title: 'のだ', diff: 'Append', lv: 33, constant: 33.6, clear: 'AP' },
+        { musicId: 199, title: 'ゴーストルール', diff: 'Master', lv: 33, constant: 33.6, clear: 'AP' },
+        { musicId: 249, title: 'ぼくらの16bit戦争', diff: 'Master', lv: 33, constant: 33.6, clear: 'AP' },
+        { musicId: 98, title: 'ロストワンの号哭', diff: 'Master', lv: 33, constant: 33.6, clear: 'AP' },
+        { musicId: 474, title: 'キラー', diff: 'Master', lv: 33, constant: 33.5, clear: 'AP' },
+        { musicId: 465, title: '嬢王', diff: 'Master', lv: 33, constant: 33.5, clear: 'AP' },
+        { musicId: 562, title: 'アンヘル', diff: 'Append', lv: 33, constant: 33.5, clear: 'AP' },
+        { musicId: 543, title: '生命性シンドローム', diff: 'Master', lv: 33, constant: 33.5, clear: 'AP' },
+        { musicId: 499, title: '混沌ブギ', diff: 'Append', lv: 33, constant: 33.4, clear: 'AP' },
+        { musicId: 588, title: 'プラネットヒーロー', diff: 'Master', lv: 33, constant: 33.3, clear: 'AP' }
+      ];
+
+      let state = {
+        name: 'yezi',
+        uid: '7541006172414090027',
+        rank: 141,
+        songs: defaultSongs.map((s) => ({ ...s })),
+        dataSource: 'sample',
+        home: {
+          honors: ['初音ミクファン', '39!', '皆伝 ★30'],
+          totalPower: 0,
+          mikuRank: 0,
+          mikuName: '初音ミク',
+          challengeRank: 0,
+          fc: null,
+          ap: null,
+          bio: ''
+        }
+      };
+
+      let editingIdx = -1;
+
+      function calcEffective(song) {
+        if (song.clear === 'AP') return Number(song.constant);
+        const penalty = song.lv >= 33 ? 1.0 : 1.5;
+        return Math.max(0, Number((song.constant - penalty).toFixed(1)));
+      }
+
+      function formatNow() {
+        const d = new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+      }
+
+      const DIFF_ORDER = { Append: 0, Master: 1, Expert: 2 };
+
+      function truncateText(value, maxLength) {
+        const chars = Array.from(String(value == null ? '' : value));
+        if (chars.length <= maxLength) return chars.join('');
+        return chars.slice(0, Math.max(0, maxLength - 1)).join('') + '…';
+      }
+
+      function compareByDifficulty(a, b) {
+        const da = Object.prototype.hasOwnProperty.call(DIFF_ORDER, a.diff) ? DIFF_ORDER[a.diff] : 9;
+        const db = Object.prototype.hasOwnProperty.call(DIFF_ORDER, b.diff) ? DIFF_ORDER[b.diff] : 9;
+        if (da !== db) return da - db;
+        const ca = Number(a.constant) || 0;
+        const cb = Number(b.constant) || 0;
+        if (ca !== cb) return cb - ca;
+        return String(a.title).localeCompare(String(b.title));
+      }
+
+      function sortSongsByDifficulty(list) {
+        return list.slice().sort(compareByDifficulty);
+      }
+
+      // If a song has an AP result on any difficulty, hide its FC results.
+      function dedupeAPOverFC(list) {
+        const apIds = {};
+        (list || []).forEach((song) => {
+          if (song && song.clear === 'AP' && song.musicId) {
+            apIds[String(song.musicId)] = true;
+          }
+        });
+        return (list || []).filter((song) => {
+          if (!song || song.clear !== 'FC' || !song.musicId) return true;
+          return !apIds[String(song.musicId)];
+        });
+      }
+
+      function getB30Songs() {
+        return dedupeAPOverFC(
+          state.songs.map((s, idx) => ({ ...s, idx, eff: calcEffective(s) }))
+        )
+          .sort((a, b) => b.eff - a.eff)
+          .slice(0, 30);
+      }
+
+      function getAllSongs() {
+        return state.songs.map((s, idx) => ({ ...s, idx, eff: calcEffective(s) }));
+      }
+
+      function getBadgeItems() {
+        const home = state.home || {};
+        const items = [];
+        const classes = ['badge-miku', 'badge-39', 'badge-master'];
+        if (state.dataSource === 'sample') {
+          items.push({ text: '示例数据', cls: 'badge-sample' });
+        } else if (state.dataSource === 'local') {
+          items.push({ text: '本地数据', cls: 'badge-sample' });
+        }
+        (Array.isArray(home.honors) ? home.honors : []).forEach((name, i) => {
+          const text = truncateText(name, 18);
+          if (text) items.push({ text: text, cls: classes[i % classes.length] });
+        });
+        if (Number(home.totalPower) > 0) {
+          items.push({
+            text: '総合力 ' + Number(home.totalPower).toLocaleString(),
+            cls: 'badge-miku'
+          });
+        }
+        if (Number(home.mikuRank) > 0) {
+          items.push({
+            text: (home.mikuName || '初音ミク') + ' Lv.' + Number(home.mikuRank),
+            cls: 'badge-39'
+          });
+        } else if (home.highestCharacter && home.highestCharacter.rank > 0) {
+          items.push({
+            text: home.highestCharacter.name + ' Lv.' + home.highestCharacter.rank,
+            cls: 'badge-39'
+          });
+        }
+        if (Number(home.challengeRank) > 0) {
+          items.push({
+            text: 'チャレンジ ★' + Number(home.challengeRank),
+            cls: 'badge-master'
+          });
+        }
+        if (home.fc != null || home.ap != null) {
+          items.push({
+            text: 'FC ' + (Number(home.fc) || 0) + ' / AP ' + (Number(home.ap) || 0),
+            cls: 'badge-miku'
+          });
+        }
+        if (home.deckName) {
+          items.push({
+            text: 'デッキ ' + truncateText(home.deckName, 14),
+            cls: 'badge-master'
+          });
+        }
+        if (Number(home.cardCount) > 0) {
+          items.push({
+            text: 'カード ' + Number(home.cardCount),
+            cls: 'badge-39'
+          });
+        }
+        return items;
+      }
+
+      function renderBadges() {
+        const holder = document.getElementById('card-badges');
+        if (!holder) return;
+        holder.innerHTML = '';
+        getBadgeItems().forEach((badge) => {
+          const span = document.createElement('span');
+          span.className = 'pjsk-badge ' + badge.cls;
+          span.textContent = badge.text;
+          holder.appendChild(span);
+        });
+      }
+
+      function renderCard() {
+        document.getElementById('card-timestamp').textContent = formatNow();
+        document.getElementById('card-name').textContent = state.name || 'Player';
+        document.getElementById('card-avatar').textContent = (state.name || 'P').slice(0, 1).toUpperCase();
+        document.getElementById('card-uid').textContent = 'id:' + (state.uid || '0000000000000000000');
+        document.getElementById('card-rank').textContent = 'ランク ' + (state.rank || 1);
+
+        renderBadges();
+        const bioBox = document.getElementById('card-bio');
+        const bio = state.home && state.home.bio ? String(state.home.bio).trim() : '';
+        if (bioBox) {
+          if (bio) {
+            bioBox.textContent = truncateText(bio, 120);
+            bioBox.classList.remove('hidden');
+          } else {
+            bioBox.textContent = '';
+            bioBox.classList.add('hidden');
+          }
+        }
+
+        const b30 = getB30Songs();
+        const avg = b30.length
+          ? (b30.reduce((sum, s) => sum + s.eff, 0) / b30.length).toFixed(2)
+          : '0.00';
+        document.getElementById('card-ranking').textContent = avg;
+
+        const allSongs = sortSongsByDifficulty(dedupeAPOverFC(getAllSongs()));
+        const heading = document.getElementById('songs-heading');
+        if (heading) {
+          let headingText = allSongs.length
+            ? '全部 FC/AP 曲目（按难度：Append → Master → Expert；Ranking 为 B30 平均）'
+            : '暂无 FC/AP 曲目';
+          if (state.dataSource === 'sample') {
+            headingText += '  ·  示例数据，非账号数据';
+          } else if (state.dataSource === 'local') {
+            headingText += '  ·  本地导入数据';
+          }
+          heading.textContent = headingText;
+        }
+
+        const grid = document.getElementById('songs-grid');
+        grid.innerHTML = '';
+
+        allSongs.forEach((song, i) => {
+          const item = document.createElement('div');
+          item.className = 'song-item';
+          item.setAttribute('data-idx', song.idx);
+
+          const diffClass = song.diff === 'Append' ? 'lv-append' : song.diff === 'Expert' ? 'lv-expert' : 'lv-master';
+          const pillClass = song.diff === 'Append' ? 'pill-append' : song.diff === 'Expert' ? 'pill-expert' : 'pill-master';
+          const pal = jacketPalettes[i % jacketPalettes.length];
+          const shortMark = song.title.slice(0, 2);
+          const jacketSrc = song.musicId
+            ? 'jackets/' + Number(song.musicId) + '.webp'
+            : '';
+          const jacketHtml = jacketSrc
+            ? `<img src="${jacketSrc}" alt="" loading="lazy" onerror="this.remove()">`
+            : shortMark;
+
+          item.innerHTML = `
+            <span class="lv-badge ${diffClass}">${song.lv}</span>
+            <div class="jacket" style="background: linear-gradient(135deg, ${pal[0]}, ${pal[1]});">${jacketHtml}</div>
+            <div class="song-info">
+              <div class="const-row">
+                <span class="const-pill ${pillClass}">${Number(song.constant).toFixed(1)}</span>
+                <span class="const-eff">→ ${song.eff.toFixed(1)}</span>
+              </div>
+              <div class="song-title">${song.title}</div>
+              <div class="clear-status ${song.clear === 'AP' ? 'status-ap' : 'status-fc'}">
+                ${song.clear === 'AP' ? 'ALL PERFECT!!' : 'FULL COMBO!'}
+              </div>
+            </div>
+          `;
+
+          item.addEventListener('click', () => openSongModal(song.idx));
+          grid.appendChild(item);
+        });
+      }
+
+      // Protocol Config Load & Save (localStorage)
+      function setValue(id, value) {
+        const element = document.getElementById(id);
+        if (element) element.value = value || '';
+      }
+
+      function syncConfigToUI() {
+        if (!window.PjskNativeClient || !window.PjskNativeClient.getConfig) return;
+        const cfg = window.PjskNativeClient.getConfig();
+        setValue('cfg-app-ver', cfg.appVersion);
+        setValue('cfg-unity-ver', cfg.unityVersion);
+        setValue('cfg-app-hash', cfg.appHash);
+        setValue('cfg-data-ver', cfg.dataVersion);
+        setValue('cfg-asset-ver', cfg.assetVersion);
+        setValue('cfg-aes-key', cfg.aesKeyHex);
+        setValue('cfg-aes-iv', cfg.aesIvHex);
+        setValue('cfg-inherit-key', cfg.inheritKey);
+      }
+      syncConfigToUI();
+      window.addEventListener('pjsk-config-updated', syncConfigToUI);
+
+      document.getElementById('save-cfg-btn').addEventListener('click', () => {
+        if (!window.PjskNativeClient || !window.PjskNativeClient.setConfig) return;
+        window.PjskNativeClient.setConfig({
+          appVersion: document.getElementById('cfg-app-ver').value.trim() || '7.2.0',
+          unityVersion: document.getElementById('cfg-unity-ver').value.trim() || '2022.3.62f2',
+          appHash: document.getElementById('cfg-app-hash').value.trim(),
+          dataVersion: document.getElementById('cfg-data-ver').value.trim() || '7.2.0.11',
+          assetVersion: document.getElementById('cfg-asset-ver').value.trim() || '7.2.0.10',
+          aesKeyHex: document.getElementById('cfg-aes-key').value.trim(),
+          aesIvHex: document.getElementById('cfg-aes-iv').value.trim(),
+          inheritKey: document.getElementById('cfg-inherit-key').value.trim()
+        });
+        syncConfigToUI();
+        const qs = document.getElementById('query-status');
+        qs.classList.remove('hidden');
+        qs.textContent = '协议参数已保存到本机，下次打开 App 会自动加载！';
+      });
+
+      // Tabs
+      const tabQuery = document.getElementById('tab-query');
+      const tabEdit = document.getElementById('tab-edit');
+      const paneQuery = document.getElementById('pane-query');
+      const paneEdit = document.getElementById('pane-edit');
+
+      tabQuery.addEventListener('click', () => {
+        tabQuery.classList.add('active');
+        tabEdit.classList.remove('active');
+        paneQuery.classList.remove('hidden');
+        paneEdit.classList.add('hidden');
+      });
+
+      tabEdit.addEventListener('click', () => {
+        tabEdit.classList.add('active');
+        tabQuery.classList.remove('active');
+        paneEdit.classList.remove('hidden');
+        paneQuery.classList.add('hidden');
+      });
+
+      // Transfer Code / Saved Login Query Handler
+      const queryBtn = document.getElementById('query-btn');
+      const queryStatus = document.getElementById('query-status');
+      const clearLoginBtn = document.getElementById('clear-login-btn');
+      const savedLoginHint = document.getElementById('saved-login-hint');
+
+      function applyResultToState(data) {
+        if (data && data.name) state.name = data.name;
+        if (data && data.uid) state.uid = data.uid;
+        if (data && data.rank) state.rank = data.rank;
+        if (data && Array.isArray(data.songs)) state.songs = data.songs;
+        if (data && data.home && typeof data.home === 'object') state.home = data.home;
+        state.dataSource = 'real';
+        const nameEl = document.getElementById('edit-name');
+        const rankEl = document.getElementById('edit-rank');
+        const uidEl = document.getElementById('edit-uid');
+        if (nameEl) nameEl.value = state.name;
+        if (rankEl) rankEl.value = state.rank;
+        if (uidEl) uidEl.value = state.uid;
+      }
+
+      function updateSavedLoginUI() {
+        if (!clearLoginBtn || !savedLoginHint) return;
+        const client = window.PjskNativeClient;
+        const info = client && client.getSavedLoginInfo ? client.getSavedLoginInfo() : null;
+        if (info && info.userId) {
+          clearLoginBtn.style.display = 'block';
+          clearLoginBtn.textContent = '🗑️ 清除已保存的账号登录';
+          savedLoginHint.classList.remove('hidden');
+          savedLoginHint.textContent =
+            '已保存登录' +
+            (info.name ? '：' + info.name : '') +
+            ' (id:' + info.userId + ')，清空继承码字段后直接点击查询即可。';
+        } else {
+          clearLoginBtn.style.display = 'none';
+          savedLoginHint.classList.add('hidden');
+          savedLoginHint.textContent = '';
+        }
+      }
+
+      if (clearLoginBtn) {
+        clearLoginBtn.addEventListener('click', () => {
+          if (!window.PjskNativeClient || !window.PjskNativeClient.clearSavedLogin) return;
+          if (!window.confirm('确定清除本机保存的账号登录吗？清除后需要重新使用继承码登录。')) return;
+          window.PjskNativeClient.clearSavedLogin();
+          updateSavedLoginUI();
+          queryStatus.classList.remove('hidden');
+          queryStatus.textContent = '已清除本机保存的账号登录。';
+        });
+      }
+
+      queryBtn.addEventListener('click', async () => {
+        const tid = document.getElementById('transfer-id').value.trim();
+        const tpw = document.getElementById('transfer-pw').value.trim();
+        const endpoint = document.getElementById('api-endpoint').value.trim();
+        const report = (message) => {
+          queryStatus.classList.remove('hidden');
+          queryStatus.textContent = message;
+        };
+
+        queryBtn.disabled = true;
+        try {
+          if (!tid && !tpw) {
+            if (endpoint) {
+              report('填写自建后端查询接口时，仍需要输入继承码 ID 和密码。');
+              return;
+            }
+            if (
+              window.PjskNativeClient &&
+              window.PjskNativeClient.hasSavedLogin &&
+              window.PjskNativeClient.hasSavedLogin()
+            ) {
+              report('正在使用本机保存的登录查询…');
+              const data = await window.PjskNativeClient.queryBySavedLogin(report);
+              applyResultToState(data);
+              const count = data && Array.isArray(data.songs) ? data.songs.length : 0;
+              report(
+                count > 0
+                  ? '已使用保存的登录更新 B30 成绩图（共 ' + count + ' 首 FC/AP 记录）。'
+                  : '已使用保存的登录查询成功，但账号中没有 FC/AP 记录，或曲目定数表未收录这些曲目。'
+              );
+              return;
+            }
+            report('请先输入继承码 ID 和密码，或先登录一次保存账号。');
+            return;
+          }
+
+          if (!tid || !tpw) {
+            report('请同时填写继承码 ID 和密码。');
+            return;
+          }
+
+          if (endpoint && !endpoint.startsWith('https://')) {
+            report('后端查询接口 URL 必须以 https:// 开头。');
+            return;
+          }
+
+          if (
+            !endpoint &&
+            window.PjskNativeClient &&
+            window.PjskNativeClient.hasSavedLogin &&
+            window.PjskNativeClient.hasSavedLogin()
+          ) {
+            if (
+              !window.confirm(
+                '本机已保存一个账号登录。继续使用新的继承码会替换本地保存的登录，确定吗？'
+              )
+            ) {
+              report('已取消新的继承码登录。');
+              return;
+            }
+          }
+
+          if (endpoint && endpoint.startsWith('https://')) {
+            report('正在请求自建后端接口查询日服数据…');
+            const resp = await fetch(endpoint, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ transferId: tid, password: tpw, server: 'jp' })
+            });
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+            const data = await resp.json();
+            applyResultToState(data);
+            report('已成功通过后端接口更新 B30 成绩图！');
+            return;
+          }
+
+          if (!endpoint && window.PjskNativeClient && window.PjskNativeClient.isCapacitorNative()) {
+            report('正在通过 Android 原生网络直连日服接口…');
+            const data = await window.PjskNativeClient.queryByTransferCode(tid, tpw, report);
+            applyResultToState(data);
+            document.getElementById('transfer-id').value = '';
+            document.getElementById('transfer-pw').value = '';
+            const count = data && Array.isArray(data.songs) ? data.songs.length : 0;
+            report(
+              count > 0
+                ? '直连查询成功，登录已保存到本机，下次无需再输入继承码（共 ' + count + ' 首 FC/AP 记录）。'
+                : '直连查询成功，登录已保存到本机；但账号中没有 FC/AP 记录，或曲目定数表未收录这些曲目。'
+            );
+            return;
+          }
+
+          report('当前不是 Android APK 环境，无法直连。请安装 APK 或填写自建后端 URL。');
+        } catch (err) {
+          if (err && err.loginSaved) {
+            document.getElementById('transfer-id').value = '';
+            document.getElementById('transfer-pw').value = '';
+          }
+          const failureMessage = '查询失败：' + (err && err.message ? err.message : String(err));
+          report(failureMessage);
+          showAppToast(failureMessage, 8000);
+          if (err && err.savedLoginInvalid) updateSavedLoginUI();
+        } finally {
+          queryBtn.disabled = false;
+          updateSavedLoginUI();
+          renderCard();
+        }
+      });
+
+      // Profile & JSON Apply
+      document.getElementById('apply-profile-btn').addEventListener('click', () => {
+        state.name = document.getElementById('edit-name').value.trim() || 'yezi';
+        state.rank = Number(document.getElementById('edit-rank').value) || 141;
+        state.uid = document.getElementById('edit-uid').value.trim() || '7541006172414090027';
+
+        state.dataSource = 'local';
+        const rawJson = document.getElementById('json-input').value.trim();
+        if (rawJson) {
+          try {
+            const parsed = JSON.parse(rawJson);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              state.songs = parsed.map((s) => ({
+                musicId: Number(s.musicId) || 0,
+                title: String(s.title || 'Unknown'),
+                diff: s.diff || 'Master',
+                lv: Number(s.lv) || 33,
+                constant: Number(s.constant) || 33.5,
+                clear: s.clear === 'FC' ? 'FC' : 'AP'
+              }));
+            }
+          } catch (e) {
+            queryStatus.classList.remove('hidden');
+            queryStatus.textContent = 'JSON 格式有误，已保留原曲目数据。';
+          }
+        }
+        renderCard();
+      });
+
+      document.getElementById('reset-demo-btn').addEventListener('click', () => {
+        state = {
+          name: 'yezi',
+          uid: '7541006172414090027',
+          rank: 141,
+          songs: defaultSongs.map((s) => ({ ...s })),
+          dataSource: 'sample',
+          home: {
+            honors: ['初音ミクファン', '39!', '皆伝 ★30'],
+            totalPower: 0,
+            mikuRank: 0,
+            mikuName: '初音ミク',
+            challengeRank: 0,
+            fc: null,
+            ap: null,
+            bio: ''
+          }
+        };
+        document.getElementById('edit-name').value = state.name;
+        document.getElementById('edit-rank').value = state.rank;
+        document.getElementById('edit-uid').value = state.uid;
+        document.getElementById('json-input').value = '';
+        renderCard();
+      });
+
+      // Song Edit Modal
+      const songModal = document.getElementById('song-modal');
+      function openSongModal(idx) {
+        editingIdx = idx;
+        const s = state.songs[idx];
+        if (!s) return;
+        document.getElementById('modal-song-title').textContent = '编辑：' + s.title;
+        document.getElementById('modal-diff').value = s.diff;
+        document.getElementById('modal-lv').value = s.lv;
+        document.getElementById('modal-const').value = s.constant;
+        document.getElementById('modal-clear').value = s.clear;
+        songModal.classList.remove('hidden');
+      }
+
+      document.getElementById('modal-cancel-btn').addEventListener('click', () => {
+        songModal.classList.add('hidden');
+      });
+
+      document.getElementById('modal-save-btn').addEventListener('click', () => {
+        if (editingIdx >= 0 && state.songs[editingIdx]) {
+          state.songs[editingIdx].diff = document.getElementById('modal-diff').value;
+          state.songs[editingIdx].lv = Number(document.getElementById('modal-lv').value) || 33;
+          state.songs[editingIdx].constant = Number(document.getElementById('modal-const').value) || 33.5;
+          state.songs[editingIdx].clear = document.getElementById('modal-clear').value;
+          renderCard();
+        }
+        songModal.classList.add('hidden');
+      });
+
+      // Copy JSON
+      document.getElementById('copy-json-btn').addEventListener('click', async () => {
+        const text = JSON.stringify(state.songs, null, 2);
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+        }
+        queryStatus.classList.remove('hidden');
+        queryStatus.textContent = '已复制当前全部曲目的 JSON 配置！';
+      });
+
+      let appToastTimer = null;
+
+      function showAppToast(message, duration) {
+        const toast = document.getElementById('app-toast');
+        if (!toast) return;
+        toast.textContent = message;
+        toast.classList.remove('hidden');
+        if (appToastTimer) clearTimeout(appToastTimer);
+        appToastTimer = setTimeout(() => toast.classList.add('hidden'), duration || 3000);
+      }
+
+      function roundedRectPath(ctx, x, y, w, h, radius) {
+        const r = Math.min(radius, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      }
+
+      function layoutCanvasBadges(ctx, items, startX, startY, maxWidth) {
+        const gap = 8;
+        const height = 30;
+        ctx.font = 'bold 16px sans-serif';
+        const layouts = [];
+        let x = startX;
+        let y = startY;
+        items.forEach((item) => {
+          const text = truncateText(item.text, 18);
+          const textWidth = ctx.measureText(text).width;
+          const w = Math.min(maxWidth, textWidth + 20);
+          if (x > startX && x + w > startX + maxWidth) {
+            x = startX;
+            y += height + gap;
+          }
+          layouts.push({ x: x, y: y, w: w, h: height, text: text, cls: item.cls });
+          x += w + gap;
+        });
+        return { layouts: layouts, endY: layouts.length ? y + height + 6 : startY };
+      }
+
+      function drawCanvasBadges(ctx, layouts) {
+        layouts.forEach((badge) => {
+          let from = '#2dd4bf';
+          let to = '#06b6d4';
+          let textColor = '#ffffff';
+          if (badge.cls === 'badge-39') {
+            from = '#bef264';
+            to = '#38bdf8';
+            textColor = '#0f172a';
+          } else if (badge.cls === 'badge-master') {
+            from = '#c084fc';
+            to = '#f472b6';
+          } else if (badge.cls === 'badge-sample') {
+            from = '#e2e8f0';
+            to = '#cbd5e1';
+            textColor = '#475569';
+          }
+          const gradient = ctx.createLinearGradient(badge.x, badge.y, badge.x + badge.w, badge.y + badge.h);
+          gradient.addColorStop(0, from);
+          gradient.addColorStop(1, to);
+          roundedRectPath(ctx, badge.x, badge.y, badge.w, badge.h, 15);
+          ctx.fillStyle = gradient;
+          ctx.fill();
+          ctx.fillStyle = textColor;
+          ctx.font = 'bold 16px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(badge.text, badge.x + badge.w / 2, badge.y + badge.h / 2 + 1);
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'alphabetic';
+        });
+      }
+
+      function wrapCanvasText(ctx, text, maxWidth, maxLines) {
+        const chars = Array.from(String(text == null ? '' : text).trim());
+        if (!chars.length) return [];
+        const lines = [];
+        let line = '';
+        let index = 0;
+        while (index < chars.length) {
+          const test = line + chars[index];
+          if (ctx.measureText(test).width > maxWidth && line) {
+            lines.push(line);
+            line = '';
+            if (lines.length === maxLines) break;
+          } else {
+            line = test;
+            index++;
+          }
+        }
+        if (lines.length < maxLines && line) {
+          lines.push(line);
+          line = '';
+        }
+        if (index < chars.length) {
+          if (!lines.length) lines.push('');
+          let last = lines[lines.length - 1];
+          while (last && ctx.measureText(last + '…').width > maxWidth) {
+            last = last.slice(0, -1);
+          }
+          lines[lines.length - 1] = last + '…';
+        }
+        return lines;
+      }
+
+      function loadJacketImages(songs) {
+        const ids = [];
+        const seen = {};
+        (songs || []).forEach((song) => {
+          if (!song || !song.musicId) return;
+          const id = String(song.musicId);
+          if (seen[id]) return;
+          seen[id] = true;
+          ids.push(id);
+        });
+        const map = {};
+        const tasks = ids.map((id) => new Promise((resolve) => {
+          const img = new Image();
+          let finished = false;
+          const done = (value) => {
+            if (finished) return;
+            finished = true;
+            map[id] = value;
+            resolve(value);
+          };
+          const timer = setTimeout(() => done(null), 4000);
+          img.onload = () => {
+            clearTimeout(timer);
+            done(img);
+          };
+          img.onerror = () => {
+            clearTimeout(timer);
+            done(null);
+          };
+          img.src = 'jackets/' + id + '.webp';
+        }));
+        return Promise.all(tasks).then(() => map);
+      }
+
+      function drawImagePage(songs, pageIndex, totalPages, rangeTitle, jacketImages) {
+        const W = 1080;
+        const fullHeader = pageIndex === 0;
+        const cardW = 324;
+        const cardH = 108;
+        const gapX = 18;
+        const gapY = 14;
+        const footerH = 80;
+        const rows = Math.ceil(songs.length / 3);
+        const pageTitle =
+          rangeTitle + (totalPages > 1 ? '  第 ' + (pageIndex + 1) + ' / ' + totalPages + ' 页' : '');
+
+        const measureCanvas = document.createElement('canvas');
+        measureCanvas.width = W;
+        measureCanvas.height = 1200;
+        const measureCtx = measureCanvas.getContext('2d');
+
+        let badgeLayout = { layouts: [], endY: 196 };
+        let bioLines = [];
+        let headingY = 128;
+        let songsStart = 160;
+
+        if (fullHeader) {
+          measureCtx.font = 'bold 16px sans-serif';
+          badgeLayout = layoutCanvasBadges(measureCtx, getBadgeItems(), 36, 196, W - 72);
+          measureCtx.font = '15px sans-serif';
+          const bio = state.home && state.home.bio ? truncateText(state.home.bio, 120) : '';
+          bioLines = wrapCanvasText(measureCtx, bio, W - 72, 2);
+          let y = badgeLayout.endY;
+          if (bioLines.length) y += 4 + bioLines.length * 22;
+          headingY = y + 12;
+          songsStart = headingY + 32;
+        }
+
+        const rowHeight = rows > 0 ? rows * (cardH + gapY) - gapY : 0;
+        const H = songsStart + rowHeight + footerH;
+        const canvas = document.createElement('canvas');
+        canvas.width = W;
+        canvas.height = H;
+        const ctx = canvas.getContext('2d');
+
+        const background = ctx.createLinearGradient(0, 0, W, H);
+        background.addColorStop(0, '#ecfeff');
+        background.addColorStop(0.5, '#f5f3ff');
+        background.addColorStop(1, '#fdf2f8');
+        ctx.fillStyle = background;
+        ctx.fillRect(0, 0, W, H);
+
+        const timestamp = document.getElementById('card-timestamp').textContent;
+        if (fullHeader) {
+          ctx.fillStyle = '#334155';
+          ctx.font = 'bold 22px sans-serif';
+          ctx.fillText(timestamp, 36, 46);
+
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(36, 68, 96, 96);
+          ctx.fillStyle = '#e0f2fe';
+          ctx.font = 'bold 42px sans-serif';
+          ctx.fillText((state.name || 'P').slice(0, 1).toUpperCase(), 70, 130);
+
+          ctx.fillStyle = '#0f172a';
+          ctx.font = 'bold 34px sans-serif';
+          ctx.fillText(state.name || 'Player', 148, 102);
+          ctx.fillStyle = '#475569';
+          ctx.font = '18px monospace';
+          ctx.fillText('id:' + state.uid, 148, 128);
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(148, 138, 140, 28);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 18px sans-serif';
+          ctx.fillText('♪ ランク ' + (state.rank || 1), 160, 158);
+
+          ctx.fillStyle = 'rgba(255,255,255,0.92)';
+          roundedRectPath(ctx, 830, 62, 210, 130, 18);
+          ctx.fill();
+          ctx.strokeStyle = '#c4b5fd';
+          ctx.lineWidth = 3;
+          roundedRectPath(ctx, 830, 62, 210, 130, 18);
+          ctx.stroke();
+          ctx.fillStyle = '#6d28d9';
+          ctx.font = 'bold 24px sans-serif';
+          ctx.fillText('Ranking', 886, 106);
+          ctx.fillStyle = '#4c1d95';
+          ctx.font = '900 48px sans-serif';
+          ctx.fillText(document.getElementById('card-ranking').textContent, 870, 164);
+
+          drawCanvasBadges(ctx, badgeLayout.layouts);
+          if (bioLines.length) {
+            ctx.fillStyle = '#475569';
+            ctx.font = '15px sans-serif';
+            bioLines.forEach((line, index) => {
+              ctx.fillText(line, 36, badgeLayout.endY + 4 + 17 + index * 22);
+            });
+          }
+        } else {
+          ctx.fillStyle = '#334155';
+          ctx.font = 'bold 20px sans-serif';
+          ctx.fillText(timestamp, 36, 42);
+          ctx.fillStyle = '#0f172a';
+          ctx.font = 'bold 30px sans-serif';
+          ctx.fillText(state.name || 'Player', 36, 86);
+          ctx.fillStyle = '#475569';
+          ctx.font = '17px monospace';
+          ctx.fillText('id:' + state.uid, 36, 113);
+          ctx.textAlign = 'right';
+          ctx.font = 'bold 18px sans-serif';
+          ctx.fillText('第 ' + (pageIndex + 1) + ' / ' + totalPages + ' 页', W - 36, 86);
+          ctx.textAlign = 'left';
+        }
+
+        ctx.fillStyle = '#475569';
+        ctx.font = 'bold 19px sans-serif';
+        ctx.fillText(truncateText(pageTitle, 52), 36, headingY + 16);
+
+        songs.forEach((song, index) => {
+          const col = index % 3;
+          const row = Math.floor(index / 3);
+          const x = 36 + col * (cardW + gapX);
+          const y = songsStart + row * (cardH + gapY);
+
+          ctx.fillStyle = 'rgba(255,255,255,0.92)';
+          roundedRectPath(ctx, x, y, cardW, cardH, 10);
+          ctx.fill();
+
+          const palette = jacketPalettes[(pageIndex * 30 + index) % jacketPalettes.length];
+          const jacketImage =
+            jacketImages && song.musicId ? jacketImages[String(song.musicId)] : null;
+          if (jacketImage) {
+            ctx.save();
+            roundedRectPath(ctx, x + 12, y + 14, 80, 80, 6);
+            ctx.clip();
+            ctx.drawImage(jacketImage, x + 12, y + 14, 80, 80);
+            ctx.restore();
+          } else {
+            const jacketGradient = ctx.createLinearGradient(x + 12, y + 14, x + 92, y + 94);
+            jacketGradient.addColorStop(0, palette[0]);
+            jacketGradient.addColorStop(1, palette[1]);
+            ctx.fillStyle = jacketGradient;
+            ctx.fillRect(x + 12, y + 14, 80, 80);
+          }
+
+          ctx.fillStyle = song.diff === 'Append' ? '#1e293b' : song.diff === 'Expert' ? '#ef4444' : '#a855f7';
+          ctx.beginPath();
+          ctx.arc(x + 14, y + 14, 15, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 15px sans-serif';
+          ctx.fillText(String(song.lv), x + 5, y + 19);
+
+          ctx.fillStyle = song.diff === 'Append' ? '#1e293b' : '#c026d3';
+          ctx.fillRect(x + 104, y + 16, 56, 22);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 15px sans-serif';
+          ctx.fillText(Number(song.constant).toFixed(1), x + 114, y + 32);
+
+          ctx.fillStyle = '#1e293b';
+          ctx.font = 'bold 17px sans-serif';
+          ctx.fillText('→ ' + song.eff.toFixed(1), x + 166, y + 33);
+
+          ctx.fillStyle = '#0f172a';
+          ctx.font = 'bold 18px sans-serif';
+          ctx.fillText(truncateText(song.title, 11), x + 104, y + 63);
+
+          ctx.fillStyle = song.clear === 'AP' ? '#8b5cf6' : '#f43f5e';
+          ctx.font = '900 16px sans-serif';
+          ctx.fillText(song.clear === 'AP' ? 'ALL PERFECT!!' : 'FULL COMBO!', x + 104, y + 90);
+        });
+
+        ctx.fillStyle = '#3b82f6';
+        ctx.font = 'bold 16px sans-serif';
+        ctx.fillText('注：33+FC权重减1，其他减1.5，非官方算法，仅供参考娱乐', 36, H - 42);
+        ctx.fillStyle = '#64748b';
+        ctx.font = '14px sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText('PJSK JP B30', W - 36, H - 42);
+        ctx.textAlign = 'left';
+
+        return canvas;
+      }
+
+      function sanitizeFilenamePart(value) {
+        return String(value || 'player').replace(/[\\/:*?"<>|]/g, '_').slice(0, 20) || 'player';
+      }
+
+      // Save one high-resolution PNG containing all selected songs.
+      document.getElementById('save-png-btn').addEventListener('click', async () => {
+        const button = document.getElementById('save-png-btn');
+        const rangeSelect = document.getElementById('image-range');
+        const range = rangeSelect ? rangeSelect.value : 'all';
+        const allSongs = sortSongsByDifficulty(dedupeAPOverFC(getAllSongs()));
+        const b30Songs = sortSongsByDifficulty(dedupeAPOverFC(getB30Songs()));
+        let songsForImage = [];
+        let rangeTitle = '全部 FC/AP 曲目（按难度：Append → Master → Expert）';
+        if (range === 'b30') {
+          rangeTitle = 'B30 曲目（按难度：Append → Master → Expert）';
+          songsForImage = b30Songs.slice(0, 30);
+        } else if (allSongs.length) {
+          songsForImage = allSongs;
+        }
+
+        if (!songsForImage.length) {
+          showAppToast('没有可保存的 FC/AP 曲目', 3000);
+          return;
+        }
+
+        const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.SekaiHttp;
+        button.disabled = true;
+        const originalLabel = button.textContent;
+        button.textContent = '正在保存…';
+        try {
+          showAppToast('正在加载曲目封面并生成图片…', 60000);
+          const jacketImages = await loadJacketImages(songsForImage);
+          const canvas = drawImagePage(songsForImage, 0, 1, rangeTitle, jacketImages);
+          const dataUrl = canvas.toDataURL('image/png');
+          const base64 = dataUrl.split(',')[1];
+          const stamp = formatNow().replace(/[-: ]/g, '');
+          const filename =
+            'pjsk_b30_' + sanitizeFilenamePart(state.name) + '_' + stamp + '.png';
+
+          if (!plugin || !plugin.saveImage) {
+            const link = document.createElement('a');
+            link.download = filename;
+            link.href = dataUrl;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            showAppToast('已通过浏览器下载图片；APK 版会保存到相册', 4000);
+            return;
+          }
+
+          showAppToast('正在保存图片…', 60000);
+          await plugin.saveImage({ base64: base64, filename: filename });
+          showAppToast(
+            '已保存 1 张图片到相册 Pictures/PJSK B30：' + filename,
+            6000
+          );
+        } catch (err) {
+          showAppToast('保存图片失败：' + (err && err.message ? err.message : String(err)), 6000);
+        } finally {
+          button.disabled = false;
+          button.textContent = originalLabel;
+        }
+      });
+
+      renderCard();
+      updateSavedLoginUI();
+    })();
+  </script>
+</body>
+</html>

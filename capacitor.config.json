@@ -1,0 +1,14 @@
+{
+  "appId": "com.pjsk.b30card",
+  "appName": "PJSK B30",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}
